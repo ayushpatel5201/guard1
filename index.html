@@ -1,0 +1,1893 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GUARD – Global User Authentication Risk Detector</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --cyan: #00f5ff;
+  --green: #00ff88;
+  --red: #ff3366;
+  --yellow: #ffd700;
+  --orange: #ff8c00;
+  --bg: #050a0f;
+  --bg2: #0a1520;
+  --bg3: #0d1f2d;
+  --card: #0a1929;
+  --border: #1a3a5c;
+  --text: #c8d8e8;
+  --text2: #7a9ab5;
+  --glow-cyan: 0 0 20px rgba(0,245,255,0.3);
+  --glow-green: 0 0 20px rgba(0,255,136,0.3);
+  --glow-red: 0 0 20px rgba(255,51,102,0.3);
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Rajdhani', sans-serif;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* Grid background */
+body::before {
+  content:'';
+  position:fixed;
+  inset:0;
+  background-image:
+    linear-gradient(rgba(0,245,255,0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,245,255,0.03) 1px, transparent 1px);
+  background-size: 40px 40px;
+  pointer-events:none;
+  z-index:0;
+}
+
+/* Scanline effect */
+body::after {
+  content:'';
+  position:fixed;
+  inset:0;
+  background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.08) 2px, rgba(0,0,0,0.08) 4px);
+  pointer-events:none;
+  z-index:0;
+}
+
+/* ========== NAVBAR ========== */
+nav {
+  position:fixed;
+  top:0; left:0; right:0;
+  z-index:100;
+  background: rgba(5,10,15,0.95);
+  border-bottom: 1px solid var(--border);
+  backdrop-filter: blur(20px);
+  padding: 0 40px;
+  height: 64px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+}
+.nav-logo {
+  display:flex;
+  align-items:center;
+  gap:12px;
+  font-family:'Orbitron',monospace;
+  font-size:20px;
+  font-weight:900;
+  color:var(--cyan);
+  text-shadow: var(--glow-cyan);
+  letter-spacing:4px;
+}
+.nav-logo svg { width:32px; height:32px; }
+.nav-badge {
+  font-family:'Share Tech Mono',monospace;
+  font-size:10px;
+  color:var(--text2);
+  background: var(--bg3);
+  border:1px solid var(--border);
+  padding:3px 8px;
+  border-radius:4px;
+  letter-spacing:2px;
+}
+.nav-links {
+  display:flex;
+  gap:32px;
+  list-style:none;
+}
+.nav-links a {
+  font-family:'Rajdhani',sans-serif;
+  font-size:13px;
+  font-weight:600;
+  color:var(--text2);
+  text-decoration:none;
+  letter-spacing:2px;
+  text-transform:uppercase;
+  transition:color 0.3s;
+  cursor:pointer !important;
+  user-select:none;
+  -webkit-user-select:none;
+  display:inline-block;
+  padding:4px 0;
+}
+.nav-links a:hover, .nav-links a.active { color:var(--cyan); }
+.nav-status {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  font-family:'Share Tech Mono',monospace;
+  font-size:11px;
+  color:var(--green);
+}
+.status-dot {
+  width:8px; height:8px;
+  background:var(--green);
+  border-radius:50%;
+  box-shadow: var(--glow-green);
+  animation: pulse 2s infinite;
+}
+@keyframes pulse {
+  0%,100% { opacity:1; transform:scale(1); }
+  50% { opacity:0.5; transform:scale(1.3); }
+}
+
+/* ========== HERO ========== */
+.hero {
+  min-height:100vh;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  text-align:center;
+  position:relative;
+  z-index:1;
+  padding: 80px 20px 40px;
+}
+.hero-icon-wrap {
+  position:relative;
+  margin-bottom:32px;
+}
+.hero-icon {
+  width:120px; height:120px;
+  background: linear-gradient(135deg, #0d1f2d, #162840);
+  border:2px solid var(--cyan);
+  border-radius:24px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  box-shadow: 0 0 60px rgba(0,245,255,0.2), inset 0 0 40px rgba(0,245,255,0.05);
+  animation: heroFloat 4s ease-in-out infinite;
+}
+@keyframes heroFloat {
+  0%,100% { transform:translateY(0); }
+  50% { transform:translateY(-10px); }
+}
+.hero-icon svg { width:60px; height:60px; color:var(--cyan); }
+.hero-rings {
+  position:absolute;
+  inset:-20px;
+  border:1px solid rgba(0,245,255,0.15);
+  border-radius:40px;
+  animation: ringPulse 3s ease-in-out infinite;
+}
+.hero-rings::before {
+  content:'';
+  position:absolute;
+  inset:-20px;
+  border:1px solid rgba(0,245,255,0.08);
+  border-radius:60px;
+  animation: ringPulse 3s ease-in-out infinite 1s;
+}
+@keyframes ringPulse {
+  0%,100% { opacity:1; transform:scale(1); }
+  50% { opacity:0.3; transform:scale(1.05); }
+}
+.hero-version {
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+  font-family:'Share Tech Mono',monospace;
+  font-size:12px;
+  color:var(--text2);
+  background:var(--bg3);
+  border:1px solid var(--border);
+  padding:6px 16px;
+  border-radius:20px;
+  margin-bottom:24px;
+  letter-spacing:2px;
+}
+.hero-version::before {
+  content:'>_';
+  color:var(--cyan);
+}
+h1 {
+  font-family:'Orbitron',monospace;
+  font-size:clamp(48px,10vw,100px);
+  font-weight:900;
+  color:var(--cyan);
+  letter-spacing:12px;
+  text-shadow: 0 0 40px rgba(0,245,255,0.5), 0 0 80px rgba(0,245,255,0.2);
+  margin-bottom:16px;
+  line-height:1;
+}
+.hero-sub {
+  font-family:'Share Tech Mono',monospace;
+  font-size:14px;
+  color:var(--text2);
+  letter-spacing:3px;
+  text-transform:uppercase;
+  margin-bottom:16px;
+}
+.hero-desc {
+  max-width:600px;
+  font-size:16px;
+  color:var(--text2);
+  line-height:1.7;
+  margin-bottom:40px;
+  font-weight:300;
+}
+.hero-desc span { color:var(--cyan); font-weight:600; }
+.hero-btns {
+  display:flex;
+  gap:16px;
+  flex-wrap:wrap;
+  justify-content:center;
+}
+.btn-primary {
+  font-family:'Rajdhani',sans-serif;
+  font-size:14px;
+  font-weight:700;
+  letter-spacing:3px;
+  text-transform:uppercase;
+  color:var(--bg);
+  background:var(--cyan);
+  border:none;
+  padding:14px 32px;
+  border-radius:6px;
+  cursor:pointer;
+  transition:all 0.3s;
+  box-shadow: 0 0 30px rgba(0,245,255,0.3);
+}
+.btn-primary:hover { box-shadow: 0 0 50px rgba(0,245,255,0.6); transform:translateY(-2px); }
+.btn-secondary {
+  font-family:'Rajdhani',sans-serif;
+  font-size:14px;
+  font-weight:700;
+  letter-spacing:3px;
+  text-transform:uppercase;
+  color:var(--cyan);
+  background:transparent;
+  border:1px solid var(--cyan);
+  padding:14px 32px;
+  border-radius:6px;
+  cursor:pointer;
+  transition:all 0.3s;
+}
+.btn-secondary:hover { background:rgba(0,245,255,0.1); transform:translateY(-2px); }
+
+/* ========== SECTIONS ========== */
+section {
+  position:relative;
+  z-index:1;
+  padding:80px 40px;
+  max-width:1300px;
+  margin:0 auto;
+  display:none;
+}
+section.active { display:block; }
+.section-title {
+  font-family:'Orbitron',monospace;
+  font-size:11px;
+  letter-spacing:4px;
+  text-transform:uppercase;
+  color:var(--cyan);
+  margin-bottom:8px;
+}
+.section-heading {
+  font-family:'Orbitron',monospace;
+  font-size:clamp(20px,3vw,32px);
+  font-weight:700;
+  color:#fff;
+  margin-bottom:40px;
+  letter-spacing:2px;
+}
+
+/* ========== CARDS ========== */
+.card {
+  background: var(--card);
+  border:1px solid var(--border);
+  border-radius:12px;
+  padding:24px;
+  position:relative;
+  overflow:hidden;
+  transition:border-color 0.3s, box-shadow 0.3s;
+}
+.card:hover {
+  border-color: var(--cyan);
+  box-shadow: var(--glow-cyan);
+}
+.card::before {
+  content:'';
+  position:absolute;
+  top:0; left:0;
+  width:100%; height:2px;
+  background:linear-gradient(90deg, transparent, var(--cyan), transparent);
+  opacity:0;
+  transition:opacity 0.3s;
+}
+.card:hover::before { opacity:1; }
+
+/* ========== PASSWORD ANALYZER ========== */
+#analyzer { display:block; }
+.analyzer-wrap {
+  max-width:700px;
+  margin:0 auto;
+}
+.input-group {
+  position:relative;
+  margin-bottom:24px;
+}
+.password-input {
+  width:100%;
+  background: var(--bg3);
+  border:1px solid var(--border);
+  border-radius:8px;
+  padding:18px 56px 18px 20px;
+  font-family:'Share Tech Mono',monospace;
+  font-size:16px;
+  color:var(--cyan);
+  outline:none;
+  transition:all 0.3s;
+  letter-spacing:2px;
+}
+.password-input::placeholder { color:var(--text2); letter-spacing:1px; }
+.password-input:focus {
+  border-color:var(--cyan);
+  box-shadow:0 0 20px rgba(0,245,255,0.15);
+}
+.toggle-btn {
+  position:absolute;
+  right:16px; top:50%;
+  transform:translateY(-50%);
+  background:none;
+  border:none;
+  color:var(--text2);
+  cursor:pointer;
+  padding:4px;
+  transition:color 0.3s;
+}
+.toggle-btn:hover { color:var(--cyan); }
+.toggle-btn svg { width:20px; height:20px; }
+
+.strength-bar-wrap {
+  margin-bottom:24px;
+}
+.strength-labels {
+  display:flex;
+  justify-content:space-between;
+  margin-bottom:8px;
+  font-size:13px;
+  font-weight:600;
+  letter-spacing:1px;
+}
+.strength-track {
+  height:6px;
+  background:var(--bg3);
+  border-radius:3px;
+  overflow:hidden;
+  position:relative;
+}
+.strength-fill {
+  height:100%;
+  border-radius:3px;
+  transition:width 0.5s ease, background 0.5s ease;
+  width:0%;
+}
+.strength-pct {
+  display:flex;
+  justify-content:space-between;
+  margin-top:6px;
+  font-family:'Share Tech Mono',monospace;
+  font-size:11px;
+  color:var(--text2);
+}
+
+.metrics-grid {
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:16px;
+  margin-bottom:24px;
+}
+.metric-card {
+  background:var(--bg3);
+  border:1px solid var(--border);
+  border-radius:8px;
+  padding:20px;
+}
+.metric-label {
+  font-family:'Share Tech Mono',monospace;
+  font-size:11px;
+  color:var(--text2);
+  letter-spacing:2px;
+  text-transform:uppercase;
+  display:flex;
+  align-items:center;
+  gap:8px;
+  margin-bottom:12px;
+}
+.metric-label svg { width:14px; height:14px; }
+.metric-value {
+  font-family:'Share Tech Mono',monospace;
+  font-size:22px;
+  color:#fff;
+  font-weight:bold;
+}
+.metric-value.good { color:var(--green); }
+.metric-value.warn { color:var(--yellow); }
+.metric-value.bad { color:var(--red); }
+
+.criteria-section {
+  margin-bottom:24px;
+}
+.criteria-title {
+  font-family:'Share Tech Mono',monospace;
+  font-size:11px;
+  letter-spacing:3px;
+  color:var(--text2);
+  text-transform:uppercase;
+  margin-bottom:16px;
+}
+.criteria-grid {
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:10px;
+}
+.criterion {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  font-family:'Share Tech Mono',monospace;
+  font-size:13px;
+  color:var(--text2);
+  transition:color 0.3s;
+}
+.criterion.pass { color:var(--green); }
+.crit-icon {
+  width:20px; height:20px;
+  border:1px solid currentColor;
+  border-radius:50%;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  flex-shrink:0;
+  transition:all 0.3s;
+}
+.criterion.pass .crit-icon {
+  background:rgba(0,255,136,0.15);
+  border-color:var(--green);
+  box-shadow: 0 0 8px rgba(0,255,136,0.3);
+}
+
+.recommendations {
+  background:var(--bg3);
+  border:1px solid #2a3a4a;
+  border-radius:8px;
+  padding:20px;
+}
+.rec-title {
+  font-family:'Share Tech Mono',monospace;
+  font-size:11px;
+  letter-spacing:3px;
+  color:var(--yellow);
+  text-transform:uppercase;
+  display:flex;
+  align-items:center;
+  gap:8px;
+  margin-bottom:12px;
+}
+.rec-list {
+  list-style:none;
+}
+.rec-list li {
+  font-size:14px;
+  color:var(--text);
+  padding:4px 0;
+  display:flex;
+  align-items:flex-start;
+  gap:8px;
+  line-height:1.5;
+}
+.rec-list li::before {
+  content:'›';
+  color:var(--cyan);
+  font-size:18px;
+  line-height:1;
+  flex-shrink:0;
+}
+
+/* ========== RISK DASHBOARD ========== */
+.risk-overview {
+  display:grid;
+  grid-template-columns:1fr 2fr;
+  gap:24px;
+  margin-bottom:32px;
+}
+.risk-score-card {
+  background:var(--card);
+  border:1px solid var(--border);
+  border-radius:12px;
+  padding:32px;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  text-align:center;
+}
+.risk-gauge {
+  position:relative;
+  width:160px; height:160px;
+  margin-bottom:20px;
+}
+.risk-gauge svg { width:100%; height:100%; }
+.gauge-track { fill:none; stroke:var(--bg3); stroke-width:12; }
+.gauge-fill {
+  fill:none;
+  stroke-width:12;
+  stroke-linecap:round;
+  transform:rotate(-90deg);
+  transform-origin:center;
+  transition:stroke-dashoffset 1s ease, stroke 0.5s;
+}
+.gauge-center {
+  position:absolute;
+  inset:0;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+}
+.gauge-number {
+  font-family:'Orbitron',monospace;
+  font-size:36px;
+  font-weight:900;
+  color:#fff;
+  transition:color 0.5s;
+}
+.gauge-unit {
+  font-family:'Share Tech Mono',monospace;
+  font-size:11px;
+  color:var(--text2);
+  letter-spacing:1px;
+}
+.risk-label {
+  font-family:'Orbitron',monospace;
+  font-size:18px;
+  font-weight:700;
+  letter-spacing:3px;
+  margin-bottom:8px;
+}
+.risk-sublabel {
+  font-size:13px;
+  color:var(--text2);
+}
+
+.risk-params {
+  background:var(--card);
+  border:1px solid var(--border);
+  border-radius:12px;
+  padding:24px;
+}
+.param-item {
+  display:flex;
+  align-items:center;
+  gap:16px;
+  padding:12px 0;
+  border-bottom:1px solid rgba(26,58,92,0.5);
+}
+.param-item:last-child { border-bottom:none; }
+.param-icon {
+  width:36px; height:36px;
+  background:var(--bg3);
+  border:1px solid var(--border);
+  border-radius:8px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  flex-shrink:0;
+  color:var(--cyan);
+}
+.param-icon svg { width:16px; height:16px; }
+.param-info { flex:1; }
+.param-name {
+  font-size:14px;
+  font-weight:600;
+  color:#fff;
+  letter-spacing:1px;
+}
+.param-desc {
+  font-size:12px;
+  color:var(--text2);
+  font-family:'Share Tech Mono',monospace;
+  margin-top:2px;
+}
+.param-bar-wrap { width:140px; }
+.param-bar-bg {
+  height:4px;
+  background:var(--bg3);
+  border-radius:2px;
+  margin-top:4px;
+  overflow:hidden;
+}
+.param-bar-fill {
+  height:100%;
+  border-radius:2px;
+  transition:width 1s ease;
+}
+.param-score {
+  font-family:'Share Tech Mono',monospace;
+  font-size:13px;
+  font-weight:bold;
+  width:40px;
+  text-align:right;
+}
+
+.policy-grid {
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:16px;
+  margin-bottom:32px;
+}
+.policy-card {
+  background:var(--card);
+  border:1px solid var(--border);
+  border-radius:12px;
+  padding:24px;
+  text-align:center;
+  position:relative;
+  overflow:hidden;
+}
+.policy-indicator {
+  width:56px; height:56px;
+  border-radius:50%;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  margin:0 auto 16px;
+  font-size:24px;
+}
+.policy-indicator.low { background:rgba(0,255,136,0.15); border:2px solid var(--green); }
+.policy-indicator.mid { background:rgba(255,215,0,0.15); border:2px solid var(--yellow); }
+.policy-indicator.high { background:rgba(255,51,102,0.15); border:2px solid var(--red); }
+.policy-title {
+  font-family:'Orbitron',monospace;
+  font-size:13px;
+  font-weight:700;
+  letter-spacing:2px;
+  margin-bottom:8px;
+}
+.policy-title.low { color:var(--green); }
+.policy-title.mid { color:var(--yellow); }
+.policy-title.high { color:var(--red); }
+.policy-range {
+  font-family:'Share Tech Mono',monospace;
+  font-size:11px;
+  color:var(--text2);
+  margin-bottom:12px;
+}
+.policy-action {
+  font-size:13px;
+  color:var(--text);
+  line-height:1.5;
+}
+
+/* ========== MONITORING DASHBOARD ========== */
+.stats-row {
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  gap:16px;
+  margin-bottom:32px;
+}
+.stat-card {
+  background:var(--card);
+  border:1px solid var(--border);
+  border-radius:10px;
+  padding:20px;
+  position:relative;
+  overflow:hidden;
+}
+.stat-card::after {
+  content:'';
+  position:absolute;
+  bottom:0; left:0; right:0;
+  height:2px;
+}
+.stat-card.cyan::after { background:var(--cyan); }
+.stat-card.green::after { background:var(--green); }
+.stat-card.red::after { background:var(--red); }
+.stat-card.yellow::after { background:var(--yellow); }
+.stat-label {
+  font-family:'Share Tech Mono',monospace;
+  font-size:10px;
+  letter-spacing:2px;
+  color:var(--text2);
+  text-transform:uppercase;
+  margin-bottom:10px;
+}
+.stat-number {
+  font-family:'Orbitron',monospace;
+  font-size:28px;
+  font-weight:900;
+  margin-bottom:4px;
+}
+.stat-number.cyan { color:var(--cyan); }
+.stat-number.green { color:var(--green); }
+.stat-number.red { color:var(--red); }
+.stat-number.yellow { color:var(--yellow); }
+.stat-change {
+  font-family:'Share Tech Mono',monospace;
+  font-size:11px;
+  color:var(--text2);
+}
+
+.activity-log {
+  background:var(--card);
+  border:1px solid var(--border);
+  border-radius:12px;
+  padding:24px;
+  margin-bottom:24px;
+}
+.log-header {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  margin-bottom:20px;
+}
+.log-title {
+  font-family:'Orbitron',monospace;
+  font-size:13px;
+  font-weight:700;
+  letter-spacing:2px;
+  color:var(--cyan);
+}
+.log-filter {
+  display:flex;
+  gap:8px;
+}
+.filter-btn {
+  font-family:'Share Tech Mono',monospace;
+  font-size:10px;
+  letter-spacing:2px;
+  padding:6px 14px;
+  border:1px solid var(--border);
+  border-radius:4px;
+  background:none;
+  color:var(--text2);
+  cursor:pointer !important;
+  transition:all 0.2s;
+  user-select:none;
+  -webkit-user-select:none;
+  -webkit-tap-highlight-color: rgba(0,245,255,0.2);
+  touch-action: manipulation;
+  outline:none;
+  pointer-events: all !important;
+  position: relative;
+  z-index: 10;
+}
+.filter-btn.active, .filter-btn:hover {
+  color:var(--cyan);
+  border-color:var(--cyan);
+  background:rgba(0,245,255,0.08);
+}
+.log-table { width:100%; border-collapse:collapse; }
+.log-table th {
+  font-family:'Share Tech Mono',monospace;
+  font-size:10px;
+  letter-spacing:2px;
+  color:var(--text2);
+  text-align:left;
+  padding:8px 12px;
+  border-bottom:1px solid var(--border);
+}
+.log-table td {
+  padding:12px;
+  font-size:13px;
+  color:var(--text);
+  border-bottom:1px solid rgba(26,58,92,0.3);
+  font-family:'Share Tech Mono',monospace;
+}
+.log-table tr:last-child td { border-bottom:none; }
+.log-table tr:hover td { background:rgba(0,245,255,0.03); }
+.badge {
+  display:inline-flex;
+  align-items:center;
+  gap:4px;
+  padding:3px 10px;
+  border-radius:20px;
+  font-size:10px;
+  font-family:'Share Tech Mono',monospace;
+  letter-spacing:1px;
+  font-weight:bold;
+}
+.badge.low { background:rgba(0,255,136,0.15); color:var(--green); border:1px solid rgba(0,255,136,0.3); }
+.badge.medium { background:rgba(255,215,0,0.15); color:var(--yellow); border:1px solid rgba(255,215,0,0.3); }
+.badge.high { background:rgba(255,51,102,0.15); color:var(--red); border:1px solid rgba(255,51,102,0.3); }
+.action-badge {
+  font-size:11px;
+  color:var(--cyan);
+}
+
+/* ========== BEHAVIORAL PROFILING ========== */
+.profile-grid {
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:24px;
+  margin-bottom:24px;
+}
+.timeline-wrap {
+  background:var(--card);
+  border:1px solid var(--border);
+  border-radius:12px;
+  padding:24px;
+}
+.timeline-title {
+  font-family:'Orbitron',monospace;
+  font-size:12px;
+  letter-spacing:2px;
+  color:var(--cyan);
+  margin-bottom:20px;
+}
+.heatmap-grid {
+  display:grid;
+  grid-template-columns:repeat(24,1fr);
+  gap:3px;
+}
+.heatmap-cell {
+  height:18px;
+  border-radius:2px;
+  background:var(--bg3);
+  transition:transform 0.2s;
+  cursor:pointer;
+}
+.heatmap-cell:hover { transform:scale(1.3); }
+.heatmap-labels {
+  display:flex;
+  justify-content:space-between;
+  margin-top:8px;
+  font-family:'Share Tech Mono',monospace;
+  font-size:10px;
+  color:var(--text2);
+}
+
+.devices-card {
+  background:var(--card);
+  border:1px solid var(--border);
+  border-radius:12px;
+  padding:24px;
+}
+.device-item {
+  display:flex;
+  align-items:center;
+  gap:16px;
+  padding:14px 0;
+  border-bottom:1px solid rgba(26,58,92,0.4);
+}
+.device-item:last-child { border-bottom:none; }
+.device-icon {
+  width:40px; height:40px;
+  background:var(--bg3);
+  border:1px solid var(--border);
+  border-radius:8px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-size:18px;
+  flex-shrink:0;
+}
+.device-info { flex:1; }
+.device-name {
+  font-size:14px;
+  font-weight:600;
+  color:#fff;
+  margin-bottom:2px;
+}
+.device-meta {
+  font-family:'Share Tech Mono',monospace;
+  font-size:11px;
+  color:var(--text2);
+}
+.device-trust {
+  font-family:'Share Tech Mono',monospace;
+  font-size:12px;
+  padding:4px 10px;
+  border-radius:4px;
+}
+.device-trust.trusted { color:var(--green); border:1px solid rgba(0,255,136,0.3); background:rgba(0,255,136,0.08); }
+.device-trust.new { color:var(--yellow); border:1px solid rgba(255,215,0,0.3); background:rgba(255,215,0,0.08); }
+.device-trust.suspect { color:var(--red); border:1px solid rgba(255,51,102,0.3); background:rgba(255,51,102,0.08); }
+
+/* ========== WORKFLOW ========== */
+.workflow-steps {
+  display:grid;
+  grid-template-columns:repeat(7,1fr);
+  gap:0;
+  align-items:center;
+  margin-bottom:48px;
+  position:relative;
+}
+.workflow-step {
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  text-align:center;
+  position:relative;
+  z-index:1;
+}
+.step-num {
+  width:48px; height:48px;
+  background: linear-gradient(135deg,var(--bg3),var(--card));
+  border:2px solid var(--cyan);
+  border-radius:50%;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-family:'Orbitron',monospace;
+  font-size:14px;
+  font-weight:900;
+  color:var(--cyan);
+  margin-bottom:12px;
+  box-shadow: 0 0 20px rgba(0,245,255,0.2);
+  position:relative;
+  z-index:2;
+}
+.step-label {
+  font-family:'Share Tech Mono',monospace;
+  font-size:10px;
+  letter-spacing:1px;
+  color:var(--text2);
+  line-height:1.4;
+  max-width:80px;
+}
+.step-connector {
+  position:absolute;
+  top:24px;
+  left:50%;
+  width:100%;
+  height:2px;
+  background:linear-gradient(90deg, var(--cyan), rgba(0,245,255,0.2));
+  z-index:0;
+}
+.workflow-step:last-child .step-connector { display:none; }
+
+/* ========== MODULES SECTION ========== */
+.modules-grid {
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:20px;
+}
+.module-card {
+  background:var(--card);
+  border:1px solid var(--border);
+  border-radius:12px;
+  padding:28px;
+  transition:all 0.3s;
+  cursor:default;
+}
+.module-card:hover {
+  border-color:var(--cyan);
+  transform:translateY(-4px);
+  box-shadow: 0 8px 40px rgba(0,245,255,0.1);
+}
+.module-icon {
+  width:52px; height:52px;
+  background:linear-gradient(135deg,rgba(0,245,255,0.1),rgba(0,245,255,0.05));
+  border:1px solid rgba(0,245,255,0.3);
+  border-radius:12px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  color:var(--cyan);
+  margin-bottom:16px;
+}
+.module-icon svg { width:24px; height:24px; }
+.module-name {
+  font-family:'Orbitron',monospace;
+  font-size:13px;
+  font-weight:700;
+  color:#fff;
+  letter-spacing:1px;
+  margin-bottom:10px;
+}
+.module-desc {
+  font-size:13px;
+  color:var(--text2);
+  line-height:1.6;
+}
+.module-tag {
+  display:inline-block;
+  margin-top:12px;
+  font-family:'Share Tech Mono',monospace;
+  font-size:10px;
+  letter-spacing:2px;
+  color:var(--cyan);
+  background:rgba(0,245,255,0.08);
+  border:1px solid rgba(0,245,255,0.2);
+  padding:3px 10px;
+  border-radius:4px;
+}
+
+/* ========== FOOTER ========== */
+footer {
+  position:relative;
+  z-index:1;
+  border-top:1px solid var(--border);
+  padding:32px 40px;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  background:rgba(5,10,15,0.9);
+}
+.footer-logo {
+  font-family:'Orbitron',monospace;
+  font-size:14px;
+  font-weight:900;
+  color:var(--cyan);
+  letter-spacing:4px;
+}
+.footer-text {
+  font-family:'Share Tech Mono',monospace;
+  font-size:11px;
+  color:var(--text2);
+  text-align:center;
+}
+.footer-status {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  font-family:'Share Tech Mono',monospace;
+  font-size:11px;
+  color:var(--green);
+}
+
+/* Animated counter */
+@keyframes countUp {
+  from { opacity:0; transform:translateY(10px); }
+  to { opacity:1; transform:translateY(0); }
+}
+
+/* Responsive */
+@media(max-width:768px) {
+  nav { padding:0 20px; }
+  .nav-links { display:none; }
+  section { padding:60px 20px; }
+  .metrics-grid, .criteria-grid { grid-template-columns:1fr; }
+  .risk-overview { grid-template-columns:1fr; }
+  .stats-row { grid-template-columns:1fr 1fr; }
+  .policy-grid { grid-template-columns:1fr; }
+  .profile-grid { grid-template-columns:1fr; }
+  .modules-grid { grid-template-columns:1fr; }
+  .workflow-steps { grid-template-columns:1fr; gap:20px; }
+  .step-connector { display:none; }
+}
+
+@keyframes rowSlideIn {
+  from { opacity:0; transform:translateY(-8px); background:rgba(0,245,255,0.08); }
+  to { opacity:1; transform:translateY(0); }
+}
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-logo">
+    <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M16 2L4 7V16C4 22.6 9.4 28.6 16 30C22.6 28.6 28 22.6 28 16V7L16 2Z" fill="none" stroke="currentColor" stroke-width="1.5"/>
+      <circle cx="16" cy="16" r="5" fill="none" stroke="currentColor" stroke-width="1.5"/>
+      <path d="M16 11V8M16 24V21M11 16H8M24 16H21" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+    </svg>
+    GUARD
+    <span class="nav-badge">&gt;_ v1.0</span>
+  </div>
+  <ul class="nav-links">
+    <li><a href="javascript:void(0)" class="active" onclick="showSection('hero')">Home</a></li>
+    <li><a href="javascript:void(0)" onclick="showSection('analyzer-section')">Analyzer</a></li>
+    <li><a href="javascript:void(0)" onclick="showSection('risk-section')">Risk Engine</a></li>
+    <li><a href="javascript:void(0)" onclick="showSection('monitor-section')">Monitor</a></li>
+    <li><a href="javascript:void(0)" onclick="showSection('profile-section')">Behavior</a></li>
+    <li><a href="javascript:void(0)" onclick="showSection('modules-section')">System</a></li>
+  </ul>
+  <div class="nav-status">
+    <div class="status-dot"></div>
+    SYSTEM ACTIVE
+  </div>
+</nav>
+
+<!-- HERO -->
+<div id="hero" style="position:relative;z-index:1;">
+  <div class="hero">
+    <div class="hero-icon-wrap">
+      <div class="hero-icon">
+        <svg viewBox="0 0 60 60" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M30 4L6 14V30C6 43 16.8 54.8 30 58C43.2 54.8 54 43 54 30V14L30 4Z" fill="none" stroke="currentColor" stroke-width="2"/>
+          <circle cx="30" cy="28" r="8" fill="none" stroke="currentColor" stroke-width="2"/>
+          <path d="M26 28L29 31L34 26" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M22 44C23.5 41 26.5 39 30 39C33.5 39 36.5 41 38 44" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div class="hero-rings"></div>
+    </div>
+    <div class="hero-version">GUARD v1.0</div>
+    <h1>GUARD</h1>
+    <p class="hero-sub">Global User Authentication Risk Detector</p>
+    <p class="hero-desc">
+      Real-time password strength assessment with entropy calculation and crack time estimation.<br>
+      <span>Your password never leaves your browser.</span> Behavioral analytics &amp; adaptive risk scoring.
+    </p>
+    <div class="hero-btns">
+      <button class="btn-primary" onclick="showSection('analyzer-section')">ANALYZE PASSWORD</button>
+      <button class="btn-secondary" onclick="showSection('risk-section')">VIEW RISK ENGINE</button>
+    </div>
+  </div>
+</div>
+
+<!-- PASSWORD ANALYZER SECTION -->
+<section id="analyzer-section">
+  <div class="section-title">// MODULE_01</div>
+  <div class="section-heading">PASSWORD ANALYZER</div>
+  <div class="analyzer-wrap">
+    <div class="card">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:24px;">
+        <div style="width:40px;height:40px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;display:flex;align-items:center;justify-content:center;">
+          <svg width="20" height="20" fill="none" stroke="var(--cyan)" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        </div>
+        <div>
+          <div style="font-family:'Orbitron',monospace;font-size:14px;font-weight:700;color:#fff;letter-spacing:1px;">Password Analyzer</div>
+          <div style="font-size:12px;color:var(--text2);font-family:'Share Tech Mono',monospace;">Real-time security assessment</div>
+        </div>
+      </div>
+      <div class="input-group">
+        <input class="password-input" id="pwInput" type="password" placeholder="Enter password to analyze..." oninput="analyzePassword(this.value)" autocomplete="off" spellcheck="false">
+        <button class="toggle-btn" onclick="togglePw()" id="toggleBtn">
+          <svg id="eyeIcon" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+        </button>
+      </div>
+      <div class="strength-bar-wrap">
+        <div class="strength-labels">
+          <span style="font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:2px;color:var(--text2);">STRENGTH LEVEL</span>
+          <span id="strengthLabel" style="font-family:'Share Tech Mono',monospace;font-size:11px;font-weight:bold;color:var(--text2);">Enter Password</span>
+        </div>
+        <div class="strength-track">
+          <div class="strength-fill" id="strengthFill"></div>
+        </div>
+        <div class="strength-pct">
+          <span>0%</span><span>100%</span>
+        </div>
+      </div>
+      <div class="metrics-grid">
+        <div class="metric-card">
+          <div class="metric-label">
+            <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            CRACK TIME
+          </div>
+          <div class="metric-value" id="crackTime">—</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">
+            <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            ENTROPY
+          </div>
+          <div class="metric-value" id="entropy">0.0 bits</div>
+        </div>
+      </div>
+      <div class="criteria-section">
+        <div class="criteria-title">SECURITY CRITERIA</div>
+        <div class="criteria-grid">
+          <div class="criterion" id="c-length">
+            <div class="crit-icon"><svg width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></div>
+            12+ characters
+          </div>
+          <div class="criterion" id="c-upper">
+            <div class="crit-icon"><svg width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></div>
+            Uppercase letters
+          </div>
+          <div class="criterion" id="c-lower">
+            <div class="crit-icon"><svg width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></div>
+            Lowercase letters
+          </div>
+          <div class="criterion" id="c-number">
+            <div class="crit-icon"><svg width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></div>
+            Numbers (0-9)
+          </div>
+          <div class="criterion" id="c-special">
+            <div class="crit-icon"><svg width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></div>
+            Special characters
+          </div>
+          <div class="criterion pass" id="c-pattern">
+            <div class="crit-icon"><svg width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></div>
+            No common patterns
+          </div>
+        </div>
+      </div>
+      <div class="recommendations">
+        <div class="rec-title">
+          <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          RECOMMENDATIONS
+        </div>
+        <ul class="rec-list" id="recList">
+          <li>Enter a password to analyze</li>
+        </ul>
+      </div>
+
+      <!-- SUGGESTED STRONG PASSWORD -->
+      <div style="margin-top:16px;background:var(--bg3);border:1px solid rgba(0,255,136,0.25);border-radius:8px;padding:20px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:8px;">
+          <div style="font-family:Share Tech Mono,monospace;font-size:11px;letter-spacing:3px;color:var(--green);display:flex;align-items:center;gap:8px;">
+            SUGGESTED STRONG PASSWORD
+          </div>
+          <button onclick="generateSuggested()" style="font-family:Share Tech Mono,monospace;font-size:10px;letter-spacing:2px;color:var(--cyan);background:rgba(0,245,255,0.08);border:1px solid rgba(0,245,255,0.3);border-radius:4px;padding:5px 12px;cursor:pointer;">
+            REGENERATE
+          </button>
+        </div>
+        <div style="position:relative;">
+          <div id="suggestedPw" style="font-family:Share Tech Mono,monospace;font-size:14px;color:#fff;background:var(--card);border:1px solid var(--border);border-radius:6px;padding:14px 52px 14px 16px;letter-spacing:2px;word-break:break-all;line-height:1.6;min-height:48px;">Click REGENERATE to generate a strong password</div>
+          <button onclick="copySuggested()" title="Copy" style="position:absolute;right:12px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--text2);cursor:pointer;padding:4px;">
+            COPY
+          </button>
+        </div>
+        <div style="display:flex;gap:20px;margin-top:10px;flex-wrap:wrap;">
+          <div style="font-family:Share Tech Mono,monospace;font-size:10px;color:var(--text2);">STRENGTH: <span id="sugStrength" style="color:var(--green);">-</span></div>
+          <div style="font-family:Share Tech Mono,monospace;font-size:10px;color:var(--text2);">ENTROPY: <span id="sugEntropy" style="color:var(--green);">-</span></div>
+          <div style="font-family:Share Tech Mono,monospace;font-size:10px;color:var(--text2);">CRACK TIME: <span id="sugCrack" style="color:var(--green);">-</span></div>
+        </div>
+        <div id="copyMsg" style="font-family:Share Tech Mono,monospace;font-size:11px;color:var(--green);margin-top:8px;display:none;">Copied to clipboard!</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- RISK ENGINE SECTION -->
+<section id="risk-section">
+  <div class="section-title">// MODULE_02</div>
+  <div class="section-heading">RISK ASSESSMENT ENGINE</div>
+  <div class="risk-overview">
+    <div class="risk-score-card">
+      <div class="risk-gauge">
+        <svg viewBox="0 0 160 160">
+          <circle class="gauge-track" cx="80" cy="80" r="60" stroke-dasharray="377" stroke-dashoffset="0"/>
+          <circle class="gauge-fill" id="gaugeFill" cx="80" cy="80" r="60"
+            stroke="var(--yellow)"
+            stroke-dasharray="377"
+            stroke-dashoffset="283"/>
+        </svg>
+        <div class="gauge-center">
+          <div class="gauge-number" id="gaugeNum">25</div>
+          <div class="gauge-unit">/ 100</div>
+        </div>
+      </div>
+      <div class="risk-label" id="riskLabel" style="color:var(--yellow);">MODERATE</div>
+      <div class="risk-sublabel">Current Risk Score</div>
+      <div style="margin-top:20px;width:100%;">
+        <div style="font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--text2);letter-spacing:2px;text-align:center;margin-bottom:8px;">SIMULATE RISK SCORE</div>
+        <input type="range" min="0" max="100" value="25" oninput="updateRisk(this.value)"
+          style="width:100%;accent-color:var(--cyan);cursor:pointer;">
+      </div>
+    </div>
+    <div class="risk-params">
+      <div style="font-family:'Orbitron',monospace;font-size:12px;letter-spacing:2px;color:var(--cyan);margin-bottom:20px;">RISK PARAMETERS</div>
+      <div class="param-item">
+        <div class="param-icon">
+          <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>
+        </div>
+        <div class="param-info">
+          <div class="param-name">Device Trust Level</div>
+          <div class="param-desc">Known trusted device</div>
+        </div>
+        <div class="param-bar-wrap">
+          <div style="display:flex;justify-content:space-between;">
+            <span style="font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--text2);">Trust</span>
+            <span style="font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--green);">85%</span>
+          </div>
+          <div class="param-bar-bg"><div class="param-bar-fill" style="width:85%;background:var(--green);"></div></div>
+        </div>
+      </div>
+      <div class="param-item">
+        <div class="param-icon">
+          <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>
+        </div>
+        <div class="param-info">
+          <div class="param-name">Location Consistency</div>
+          <div class="param-desc">Matches usual pattern</div>
+        </div>
+        <div class="param-bar-wrap">
+          <div style="display:flex;justify-content:space-between;">
+            <span style="font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--text2);">Match</span>
+            <span style="font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--green);">92%</span>
+          </div>
+          <div class="param-bar-bg"><div class="param-bar-fill" style="width:92%;background:var(--green);"></div></div>
+        </div>
+      </div>
+      <div class="param-item">
+        <div class="param-icon">
+          <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        </div>
+        <div class="param-info">
+          <div class="param-name">Time-Based Anomaly</div>
+          <div class="param-desc">Off-hours login detected</div>
+        </div>
+        <div class="param-bar-wrap">
+          <div style="display:flex;justify-content:space-between;">
+            <span style="font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--text2);">Anomaly</span>
+            <span style="font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--yellow);">45%</span>
+          </div>
+          <div class="param-bar-bg"><div class="param-bar-fill" style="width:45%;background:var(--yellow);"></div></div>
+        </div>
+      </div>
+      <div class="param-item">
+        <div class="param-icon">
+          <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10 15.3 15.3 0 01-4-10 15.3 15.3 0 014-10z"/></svg>
+        </div>
+        <div class="param-info">
+          <div class="param-name">IP Reputation</div>
+          <div class="param-desc">Clean — no threats found</div>
+        </div>
+        <div class="param-bar-wrap">
+          <div style="display:flex;justify-content:space-between;">
+            <span style="font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--text2);">Risk</span>
+            <span style="font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--green);">8%</span>
+          </div>
+          <div class="param-bar-bg"><div class="param-bar-fill" style="width:8%;background:var(--green);"></div></div>
+        </div>
+      </div>
+      <div class="param-item">
+        <div class="param-icon">
+          <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>
+        </div>
+        <div class="param-info">
+          <div class="param-name">Behavioural Match</div>
+          <div class="param-desc">Profile alignment score</div>
+        </div>
+        <div class="param-bar-wrap">
+          <div style="display:flex;justify-content:space-between;">
+            <span style="font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--text2);">Match</span>
+            <span style="font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--green);">78%</span>
+          </div>
+          <div class="param-bar-bg"><div class="param-bar-fill" style="width:78%;background:var(--cyan);"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div style="font-family:'Orbitron',monospace;font-size:12px;letter-spacing:3px;color:var(--text2);margin-bottom:20px;text-transform:uppercase;">Adaptive Policy Decisions</div>
+  <div class="policy-grid">
+    <div class="policy-card">
+      <div class="policy-indicator low">✓</div>
+      <div class="policy-title low">LOW RISK</div>
+      <div class="policy-range">Score: 0 – 40</div>
+      <div class="policy-action">Access granted seamlessly. No additional verification required. User proceeds without interruption.</div>
+    </div>
+    <div class="policy-card">
+      <div class="policy-indicator mid">⚡</div>
+      <div class="policy-title mid">MODERATE RISK</div>
+      <div class="policy-range">Score: 41 – 70</div>
+      <div class="policy-action">Step-up authentication triggered. MFA or security questions required before access is granted.</div>
+    </div>
+    <div class="policy-card">
+      <div class="policy-indicator high">⛔</div>
+      <div class="policy-title high">HIGH RISK</div>
+      <div class="policy-range">Score: 71 – 100</div>
+      <div class="policy-action">Access denied. Real-time alert generated. Account temporarily suspended pending review.</div>
+    </div>
+  </div>
+</section>
+
+<!-- MONITORING DASHBOARD -->
+<section id="monitor-section">
+  <div class="section-title">// MODULE_03</div>
+  <div class="section-heading">CENTRALIZED MONITORING DASHBOARD</div>
+  <div class="stats-row">
+    <div class="stat-card cyan">
+      <div class="stat-label">Total Auth Events</div>
+      <div class="stat-number cyan">12,847</div>
+      <div class="stat-change">↑ +234 today</div>
+    </div>
+    <div class="stat-card green">
+      <div class="stat-label">Access Granted</div>
+      <div class="stat-number green">11,209</div>
+      <div class="stat-change">87.2% success rate</div>
+    </div>
+    <div class="stat-card red">
+      <div class="stat-label">Blocked Attempts</div>
+      <div class="stat-number red">438</div>
+      <div class="stat-change">↑ 12 in last hour</div>
+    </div>
+    <div class="stat-card yellow">
+      <div class="stat-label">MFA Triggered</div>
+      <div class="stat-number yellow">1,200</div>
+      <div class="stat-change">9.3% of events</div>
+    </div>
+  </div>
+  <div class="activity-log">
+    <div class="log-header">
+      <div class="log-title">LIVE AUTHENTICATION LOG</div>
+      <div class="log-filter">
+        <button class="filter-btn active" onclick="filterLog('ALL', this)">ALL</button>
+        <button class="filter-btn" onclick="filterLog('LOW', this)">LOW</button>
+        <button class="filter-btn" onclick="filterLog('MEDIUM', this)">MEDIUM</button>
+        <button class="filter-btn" onclick="filterLog('HIGH', this)">HIGH</button>
+      </div>
+    </div>
+    <table class="log-table">
+      <thead>
+        <tr>
+          <th>TIMESTAMP</th>
+          <th>USER / IP</th>
+          <th>DEVICE</th>
+          <th>LOCATION</th>
+          <th>RISK</th>
+          <th>ACTION</th>
+        </tr>
+      </thead>
+      <tbody id="logTableBody">
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- BEHAVIORAL PROFILING -->
+<section id="profile-section">
+  <div class="section-title">// MODULE_04</div>
+  <div class="section-heading">USER BEHAVIOUR PROFILING</div>
+  <div class="profile-grid">
+    <div class="timeline-wrap">
+      <div class="timeline-title">LOGIN FREQUENCY HEATMAP (24h)</div>
+      <div class="heatmap-grid" id="heatmapGrid"></div>
+      <div class="heatmap-labels">
+        <span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>23:00</span>
+      </div>
+      <div style="margin-top:16px;display:flex;gap:12px;align-items:center;">
+        <div style="font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--text2);">LOW</div>
+        <div style="display:flex;gap:3px;">
+          <div style="width:14px;height:14px;border-radius:2px;background:rgba(0,245,255,0.1);"></div>
+          <div style="width:14px;height:14px;border-radius:2px;background:rgba(0,245,255,0.3);"></div>
+          <div style="width:14px;height:14px;border-radius:2px;background:rgba(0,245,255,0.5);"></div>
+          <div style="width:14px;height:14px;border-radius:2px;background:rgba(0,245,255,0.7);"></div>
+          <div style="width:14px;height:14px;border-radius:2px;background:var(--cyan);"></div>
+        </div>
+        <div style="font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--text2);">HIGH</div>
+      </div>
+    </div>
+    <div class="devices-card">
+      <div style="font-family:'Orbitron',monospace;font-size:12px;letter-spacing:2px;color:var(--cyan);margin-bottom:20px;">REGISTERED DEVICES</div>
+      <div class="device-item">
+        <div class="device-icon">💻</div>
+        <div class="device-info">
+          <div class="device-name">MacBook Pro — Chrome</div>
+          <div class="device-meta">Last seen: 2 mins ago · India, Punjab</div>
+        </div>
+        <div class="device-trust trusted">TRUSTED</div>
+      </div>
+      <div class="device-item">
+        <div class="device-icon">📱</div>
+        <div class="device-info">
+          <div class="device-name">iPhone 15 — Safari</div>
+          <div class="device-meta">Last seen: 3 hours ago · India, Delhi</div>
+        </div>
+        <div class="device-trust trusted">TRUSTED</div>
+      </div>
+      <div class="device-item">
+        <div class="device-icon">💻</div>
+        <div class="device-info">
+          <div class="device-name">Windows PC — Firefox</div>
+          <div class="device-meta">First login: Today · Unknown Location</div>
+        </div>
+        <div class="device-trust new">NEW DEVICE</div>
+      </div>
+      <div class="device-item">
+        <div class="device-icon">🖥️</div>
+        <div class="device-info">
+          <div class="device-name">Linux Server — cURL</div>
+          <div class="device-meta">Automated access · Russia, Moscow</div>
+        </div>
+        <div class="device-trust suspect">SUSPICIOUS</div>
+      </div>
+    </div>
+  </div>
+  <div class="card">
+    <div style="font-family:'Orbitron',monospace;font-size:12px;letter-spacing:2px;color:var(--cyan);margin-bottom:20px;">CONTINUOUS LEARNING — PROFILE UPDATE LOG</div>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;">
+      <div style="text-align:center;">
+        <div style="font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--text2);letter-spacing:2px;margin-bottom:8px;">BASELINE AGE</div>
+        <div style="font-family:'Orbitron',monospace;font-size:24px;font-weight:900;color:var(--cyan);">47</div>
+        <div style="font-size:12px;color:var(--text2);">days</div>
+      </div>
+      <div style="text-align:center;">
+        <div style="font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--text2);letter-spacing:2px;margin-bottom:8px;">PROFILE ACCURACY</div>
+        <div style="font-family:'Orbitron',monospace;font-size:24px;font-weight:900;color:var(--green);">94.2%</div>
+        <div style="font-size:12px;color:var(--text2);">confidence</div>
+      </div>
+      <div style="text-align:center;">
+        <div style="font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--text2);letter-spacing:2px;margin-bottom:8px;">ANOMALIES DETECTED</div>
+        <div style="font-family:'Orbitron',monospace;font-size:24px;font-weight:900;color:var(--yellow);">3</div>
+        <div style="font-size:12px;color:var(--text2);">this week</div>
+      </div>
+      <div style="text-align:center;">
+        <div style="font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--text2);letter-spacing:2px;margin-bottom:8px;">FALSE POSITIVES</div>
+        <div style="font-family:'Orbitron',monospace;font-size:24px;font-weight:900;color:var(--green);">0.3%</div>
+        <div style="font-size:12px;color:var(--text2);">rate</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SYSTEM MODULES -->
+<section id="modules-section">
+  <div class="section-title">// MODULE_05</div>
+  <div class="section-heading">SYSTEM ARCHITECTURE</div>
+
+  <!-- Workflow -->
+  <div style="margin-bottom:48px;">
+    <div style="font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:3px;color:var(--text2);margin-bottom:24px;">STEP-BY-STEP WORKFLOW</div>
+    <div class="workflow-steps">
+      <div class="workflow-step">
+        <div class="step-num">1</div>
+        <div class="step-label">Capture Auth Request</div>
+        <div class="step-connector"></div>
+      </div>
+      <div class="workflow-step">
+        <div class="step-num">2</div>
+        <div class="step-label">Gather & Normalize Data</div>
+        <div class="step-connector"></div>
+      </div>
+      <div class="workflow-step">
+        <div class="step-num">3</div>
+        <div class="step-label">Retrieve User Profile</div>
+        <div class="step-connector"></div>
+      </div>
+      <div class="workflow-step">
+        <div class="step-num">4</div>
+        <div class="step-label">Calculate Risk Score</div>
+        <div class="step-connector"></div>
+      </div>
+      <div class="workflow-step">
+        <div class="step-num">5</div>
+        <div class="step-label">Apply Policy Rules</div>
+        <div class="step-connector"></div>
+      </div>
+      <div class="workflow-step">
+        <div class="step-num">6</div>
+        <div class="step-label">Execute Decision</div>
+        <div class="step-connector"></div>
+      </div>
+      <div class="workflow-step">
+        <div class="step-num">7</div>
+        <div class="step-label">Update Profile</div>
+        <div class="step-connector"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modules-grid">
+    <div class="module-card">
+      <div class="module-icon">
+        <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+      </div>
+      <div class="module-name">Data Collection &amp; Normalization</div>
+      <div class="module-desc">Gathers raw data from every authentication attempt — device fingerprints, IP addresses, geolocation, timestamps, and interaction patterns — then standardizes across platforms.</div>
+      <span class="module-tag">MODULE_A</span>
+    </div>
+    <div class="module-card">
+      <div class="module-icon">
+        <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>
+      </div>
+      <div class="module-name">User Behaviour Profiling Engine</div>
+      <div class="module-desc">Builds and maintains a dynamic profile per user — typical login times, trusted devices, common locations, and access frequencies. Continuously updated as behaviour evolves.</div>
+      <span class="module-tag">MODULE_B</span>
+    </div>
+    <div class="module-card">
+      <div class="module-icon">
+        <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+      </div>
+      <div class="module-name">Risk Assessment Engine</div>
+      <div class="module-desc">Analytical core of GUARD. Uses a weighted algorithm against threat intelligence feeds to calculate a dynamic risk score across five key factors.</div>
+      <span class="module-tag">MODULE_C</span>
+    </div>
+    <div class="module-card">
+      <div class="module-icon">
+        <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      </div>
+      <div class="module-name">Policy Decision Module</div>
+      <div class="module-desc">Stores and manages configurable security rules and risk thresholds. Determines the appropriate response: grant access, trigger MFA, restrict, or block entirely.</div>
+      <span class="module-tag">MODULE_D</span>
+    </div>
+    <div class="module-card">
+      <div class="module-icon">
+        <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+      </div>
+      <div class="module-name">Action Execution Module</div>
+      <div class="module-desc">Communicates with the application to enforce decisions in real time — grant, verify, restrict, alert, or block — without delay or user experience degradation.</div>
+      <span class="module-tag">MODULE_E</span>
+    </div>
+    <div class="module-card">
+      <div class="module-icon">
+        <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+      </div>
+      <div class="module-name">Centralized Monitoring Dashboard</div>
+      <div class="module-desc">Administrator interface showing all authentication activities, risk scores, alerts, blocked attempts, and system health across all connected platforms globally.</div>
+      <span class="module-tag">MODULE_F</span>
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-logo">GUARD</div>
+
+  <div class="footer-status">
+    <div class="status-dot"></div>
+    ALL SYSTEMS OPERATIONAL
+  </div>
+</footer>
+
+<script>
+// ========== NAVIGATION ==========
+function showSection(id) {
+  // Hide all sections and hero
+  document.querySelectorAll('section').forEach(s => {
+    s.style.display = 'none';
+    s.classList.remove('active');
+  });
+  document.getElementById('hero').style.display = 'none';
+
+  // Remove active from all nav links
+  document.querySelectorAll('.nav-links a').forEach(a => a.classList.remove('active'));
+
+  if (id === 'hero') {
+    document.getElementById('hero').style.display = 'block';
+    const homeLink = document.querySelector('.nav-links a[onclick*="hero"]');
+    if (homeLink) homeLink.classList.add('active');
+  } else {
+    const sec = document.getElementById(id);
+    if (sec) {
+      sec.style.display = 'block';
+      sec.classList.add('active');
+    }
+    // Set active nav link
+    const link = document.querySelector(`.nav-links a[onclick*="${id}"]`);
+    if (link) link.classList.add('active');
+  }
+}
+
+// ========== PASSWORD ANALYZER ==========
+const commonPatterns = ['password','123456','qwerty','abc123','letmein','monkey','dragon','master','iloveyou','welcome'];
+
+function analyzePassword(pw) {
+  const checks = {
+    length: pw.length >= 12,
+    upper: /[A-Z]/.test(pw),
+    lower: /[a-z]/.test(pw),
+    number: /[0-9]/.test(pw),
+    special: /[^A-Za-z0-9]/.test(pw),
+    pattern: !commonPatterns.some(p => pw.toLowerCase().includes(p))
+  };
+
+  // Update criteria
+  updateCrit('c-length', checks.length);
+  updateCrit('c-upper', checks.upper);
+  updateCrit('c-lower', checks.lower);
+  updateCrit('c-number', checks.number);
+  updateCrit('c-special', checks.special);
+  updateCrit('c-pattern', checks.pattern);
+
+  // Entropy
+  let charset = 0;
+  if (checks.upper) charset += 26;
+  if (checks.lower) charset += 26;
+  if (checks.number) charset += 10;
+  if (checks.special) charset += 32;
+  if (charset === 0 && pw.length > 0) charset = 26;
+  const entropy = pw.length > 0 ? (pw.length * Math.log2(charset || 1)).toFixed(1) : '0.0';
+  document.getElementById('entropy').textContent = entropy + ' bits';
+  document.getElementById('entropy').className = 'metric-value ' + (entropy > 60 ? 'good' : entropy > 35 ? 'warn' : pw.length > 0 ? 'bad' : '');
+
+  // Strength score
+  const passed = Object.values(checks).filter(Boolean).length;
+  const bonus = Math.min(pw.length > 16 ? 10 : pw.length > 12 ? 5 : 0, 10);
+  const score = pw.length === 0 ? 0 : Math.min(100, Math.round((passed / 6) * 85 + bonus + (entropy > 60 ? 5 : 0)));
+
+  const fill = document.getElementById('strengthFill');
+  const label = document.getElementById('strengthLabel');
+  fill.style.width = score + '%';
+
+  let level, color;
+  if (pw.length === 0) { level = 'Enter Password'; color = 'var(--text2)'; }
+  else if (score < 25) { level = 'VERY WEAK'; color = 'var(--red)'; }
+  else if (score < 50) { level = 'WEAK'; color = 'var(--orange)'; }
+  else if (score < 70) { level = 'MODERATE'; color = 'var(--yellow)'; }
+  else if (score < 85) { level = 'STRONG'; color = 'var(--cyan)'; }
+  else { level = 'VERY STRONG'; color = 'var(--green)'; }
+
+  fill.style.background = color;
+  label.textContent = level;
+  label.style.color = color;
+
+  // Crack time
+  const ct = document.getElementById('crackTime');
+  if (pw.length === 0) { ct.textContent = '—'; ct.className = 'metric-value'; }
+  else {
+    const e = parseFloat(entropy);
+    let crackStr, cls;
+    if (e < 28) { crackStr = '< 1 second'; cls = 'bad'; }
+    else if (e < 36) { crackStr = '< 1 minute'; cls = 'bad'; }
+    else if (e < 45) { crackStr = '~ hours'; cls = 'warn'; }
+    else if (e < 55) { crackStr = '~ months'; cls = 'warn'; }
+    else if (e < 65) { crackStr = '~ years'; cls = 'good'; }
+    else if (e < 75) { crackStr = '~ centuries'; cls = 'good'; }
+    else { crackStr = '∞ millenia'; cls = 'good'; }
+    ct.textContent = crackStr;
+    ct.className = 'metric-value ' + cls;
+  }
+
+  // Recommendations
+  const recs = [];
+  if (!checks.length) recs.push('Use at least 12 characters for adequate protection');
+  if (!checks.upper) recs.push('Add uppercase letters (A-Z) to increase entropy');
+  if (!checks.lower) recs.push('Include lowercase letters for better variety');
+  if (!checks.number) recs.push('Include numbers (0-9) to expand the character set');
+  if (!checks.special) recs.push('Add special characters (!@#$%) — significantly increases strength');
+  if (!checks.pattern) recs.push('Avoid common words or patterns that are easily guessed');
+  if (pw.length > 0 && pw.length < 8) recs.push('This password is critically short — increase length immediately');
+  if (recs.length === 0 && pw.length > 0) recs.push('Excellent! This password meets all security criteria');
+  if (pw.length === 0) recs.push('Enter a password to analyze');
+
+  const rl = document.getElementById('recList');
+  rl.innerHTML = recs.map(r => `<li>${r}</li>`).join('');
+}
+
+function updateCrit(id, pass) {
+  const el = document.getElementById(id);
+  if (pass) el.classList.add('pass');
+  else el.classList.remove('pass');
+}
+
+function togglePw() {
+  const input = document.getElementById('pwInput');
+  input.type = input.type === 'password' ? 'text' : 'password';
+}
+
+// ========== RISK GAUGE ==========
+function updateRisk(val) {
+  val = parseInt(val);
+  const gauge = document.getElementById('gaugeFill');
+  const num = document.getElementById('gaugeNum');
+  const label = document.getElementById('riskLabel');
+  const circumference = 377;
+  const offset = circumference - (val / 100) * circumference;
+  gauge.style.strokeDashoffset = offset;
+  num.textContent = val;
+
+  let color, lbl;
+  if (val <= 40) { color = 'var(--green)'; lbl = 'LOW RISK'; }
+  else if (val <= 70) { color = 'var(--yellow)'; lbl = 'MODERATE'; }
+  else { color = 'var(--red)'; lbl = 'HIGH RISK'; }
+
+  gauge.style.stroke = color;
+  num.style.color = color;
+  label.style.color = color;
+  label.textContent = lbl;
+}
+
+// ========== ACTIVITY LOG ==========
+const logData = [
+  { time: '14:32:11', user: 'usr_4821', ip: '103.21.x.x', device: 'Chrome / Win', location: 'Punjab, IN', risk: 'low', action: 'Granted' },
+  { time: '14:31:47', user: 'usr_7734', ip: '185.220.x.x', device: 'Unknown', location: 'Moscow, RU', risk: 'high', action: 'Blocked' },
+  { time: '14:30:59', user: 'usr_1102', ip: '74.125.x.x', device: 'Safari / iOS', location: 'Delhi, IN', risk: 'medium', action: 'MFA Required' },
+  { time: '14:29:33', user: 'usr_9901', ip: '52.34.x.x', device: 'Firefox / Mac', location: 'Mumbai, IN', risk: 'low', action: 'Granted' },
+  { time: '14:28:12', user: 'usr_3345', ip: '91.108.x.x', device: 'cURL / Linux', location: 'Amsterdam, NL', risk: 'high', action: 'Suspended' },
+  { time: '14:27:05', user: 'usr_5512', ip: '192.168.x.x', device: 'Chrome / Mac', location: 'Bangalore, IN', risk: 'low', action: 'Granted' },
+  { time: '14:25:44', user: 'usr_2278', ip: '45.33.x.x', device: 'Edge / Win', location: 'Chennai, IN', risk: 'medium', action: 'MFA Required' },
+];
+
+function renderLog() {
+  const tbody = document.getElementById('logTableBody');
+  tbody.innerHTML = logData.map(row => `
+    <tr>
+      <td style="color:var(--text2);">${row.time}</td>
+      <td>${row.user}<br><span style="font-size:10px;color:var(--text2);">${row.ip}</span></td>
+      <td>${row.device}</td>
+      <td>${row.location}</td>
+      <td><span class="badge ${row.risk}">${row.risk.toUpperCase()}</span></td>
+      <td class="action-badge">${row.action}</td>
+    </tr>
+  `).join('');
+}
+
+// Filter buttons
+function filterLog(level, btn) {
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  const rows = document.querySelectorAll('#logTableBody tr');
+  rows.forEach(row => {
+    const badge = row.querySelector('.badge');
+    if (!badge) return;
+    if (level === 'ALL') { row.style.display = ''; }
+    else {
+      const rowRisk = badge.textContent.trim().toLowerCase();
+      row.style.display = rowRisk === level.toLowerCase() ? '' : 'none';
+    }
+  });
+}
+
+// ========== HEATMAP ==========
+function buildHeatmap() {
+  const grid = document.getElementById('heatmapGrid');
+  const activityProfile = [0,0,0,0,0,0.1,0.2,0.6,0.9,0.8,0.7,0.8,0.9,0.8,0.7,0.6,0.8,0.9,0.7,0.5,0.3,0.1,0.05,0];
+  grid.innerHTML = activityProfile.map(v => {
+    const opacity = v === 0 ? 0.05 : v;
+    return `<div class="heatmap-cell" style="background:rgba(0,245,255,${opacity});" title="Activity: ${Math.round(v*100)}%"></div>`;
+  }).join('');
+}
+
+
+// ========== PASSWORD SUGGESTION ==========
+function generateSuggested() {
+  const upper = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  const lower = "abcdefghijklmnopqrstuvwxyz";
+  const nums  = "0123456789";
+  const syms  = "!@#$%^&*()-_=+[]{}|;:,.<>?";
+  const all   = upper + lower + nums + syms;
+  const len   = 16 + Math.floor(Math.random() * 4);
+  let pw = "";
+  pw += upper[Math.floor(Math.random()*upper.length)];
+  pw += upper[Math.floor(Math.random()*upper.length)];
+  pw += lower[Math.floor(Math.random()*lower.length)];
+  pw += lower[Math.floor(Math.random()*lower.length)];
+  pw += nums[Math.floor(Math.random()*nums.length)];
+  pw += nums[Math.floor(Math.random()*nums.length)];
+  pw += syms[Math.floor(Math.random()*syms.length)];
+  pw += syms[Math.floor(Math.random()*syms.length)];
+  for (let i = pw.length; i < len; i++) pw += all[Math.floor(Math.random()*all.length)];
+  pw = pw.split("").sort(()=>Math.random()-0.5).join("");
+  document.getElementById("suggestedPw").textContent = pw;
+  document.getElementById("copyMsg").style.display = "none";
+  const entropy = (len * Math.log2(95)).toFixed(1);
+  document.getElementById("sugEntropy").textContent = entropy + " bits";
+  document.getElementById("sugStrength").textContent = "VERY STRONG";
+  document.getElementById("sugCrack").textContent = "~ centuries";
+}
+
+function copySuggested() {
+  const pw = document.getElementById("suggestedPw").textContent;
+  if (!pw || pw === "Click REGENERATE to generate a strong password") return;
+  navigator.clipboard.writeText(pw).then(() => {
+    const msg = document.getElementById("copyMsg");
+    msg.style.display = "block";
+    setTimeout(() => msg.style.display = "none", 2500);
+  }).catch(() => {
+    const el = document.createElement("textarea");
+    el.value = pw; document.body.appendChild(el); el.select();
+    document.execCommand("copy"); document.body.removeChild(el);
+    const msg = document.getElementById("copyMsg");
+    msg.style.display = "block";
+    setTimeout(() => msg.style.display = "none", 2500);
+  });
+}
+// ========== INIT ==========
+window.onload = function() {
+  // Hide all sections, show hero
+  document.querySelectorAll('section').forEach(s => { s.style.display = 'none'; s.classList.remove('active'); });
+  document.getElementById('hero').style.display = 'block';
+
+  renderLog();
+  buildHeatmap();
+  updateRisk(25);
+  analyzePassword('');
+};
+
+function animateCounter(cls, from, to, duration) {
+  // Simple animation placeholder
+}
+</script>
+</body>
+</html>
